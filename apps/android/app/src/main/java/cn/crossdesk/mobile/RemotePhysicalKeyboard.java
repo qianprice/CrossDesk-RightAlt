@@ -17,7 +17,8 @@ import java.util.function.IntPredicate;
 final class RemotePhysicalKeyboard {
     interface Sender { void key(int code, boolean down); }
 
-    private static final int TAB = 0x09, SHIFT = 0x10, CTRL = 0x11, ALT = 0x12, RIGHT_ALT = 0xA5, WIN = 0x5B;
+    static final int DIRECT_RIGHT_ALT = 0xA5;
+    private static final int TAB = 0x09, SHIFT = 0x10, CTRL = 0x11, ALT = 0x12, RIGHT_ALT = DIRECT_RIGHT_ALT, WIN = 0x5B;
     private static final int SCAN_ESC = 1; // Linux input-event-codes.h: KEY_ESC
     private static final int SCAN_BACK = 158; // Linux KEY_BACK
     private final Sender sender;
@@ -27,7 +28,21 @@ final class RemotePhysicalKeyboard {
     // Different keys/devices can own the same remote code. Keep first-down order for cleanup.
     private final Set<Integer> held = new LinkedHashSet<>();
     // RightAlt build, 2026-12-26. The client knows the host platform after pairing.
-    private boolean preserveRightAlt;
+    private boolean preserveRightAlt, f8AsRightAlt;
+    void setF8AsRightAlt(boolean value) { f8AsRightAlt = value; }
+
+    // Some tablet keyboard covers appear as virtual devices. The Android keycode
+    // or Linux scan code (KEY_RIGHTALT=100) is enough to distinguish the key.
+    // Never infer Right Alt from a generic Alt modifier mask or a left scan (56).
+    boolean directRightAlt(KeyEvent event, boolean hardware) {
+        if (!preserveRightAlt || (event.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) != 0) return false;
+        int key = event.getKeyCode();
+        if (key == KeyEvent.KEYCODE_F8) return f8AsRightAlt && hardware;
+        if (key == KeyEvent.KEYCODE_ALT_RIGHT) return true;
+        return event.getScanCode() == 100
+                && (key == KeyEvent.KEYCODE_ALT_LEFT || key == KeyEvent.KEYCODE_UNKNOWN);
+    }
+
     void setWindowsHost(boolean windows) { preserveRightAlt = windows; }
 
     private boolean rightCtrlAsWin, altCapsAsAltTab;
@@ -76,7 +91,8 @@ final class RemotePhysicalKeyboard {
 
         boolean capsAsTab = !mapped && hardware && altCapsAsAltTab && key == KeyEvent.KEYCODE_CAPS_LOCK
                 && (isPhysicalAlt(device, KeyEvent.KEYCODE_ALT_LEFT) || isPhysicalAlt(device, KeyEvent.KEYCODE_ALT_RIGHT));
-        int code = KeyMap.windowsCode(key);
+        boolean independent = directRightAlt(event, hardware);
+        int code = independent ? ALT : KeyMap.windowsCode(key);
         if (capsAsTab) code = TAB;
         else if (hardware && swapCtrlCmd && (code == CTRL || code == WIN)) code = code == CTRL ? WIN : CTRL;
         else if (!mapped && hardware && rightCtrlAsWin && key == KeyEvent.KEYCODE_CTRL_RIGHT) code = WIN;
@@ -85,7 +101,7 @@ final class RemotePhysicalKeyboard {
             accents.remove(device);
             return false;
         }
-        if (hardware && layoutText && !capsAsTab) {
+        if (!independent && hardware && layoutText && !capsAsTab) {
             int typingKey = preferImeKeys ? imeTypingKey(event, code) : 0;
             if (typingKey != 0) {
                 code = typingKey;
@@ -97,14 +113,13 @@ final class RemotePhysicalKeyboard {
         // Keep the Alt family for IME routing and shortcut matching above.
         // Store the side-specific key in Press, so key-up and cleanup use exactly
         // the key sent at key-down, even if focus or the host changes.
-        if (preserveRightAlt && hardware && key == KeyEvent.KEYCODE_ALT_RIGHT && code == ALT)
-            code = RIGHT_ALT;
+        if (independent) code = RIGHT_ALT;
         if (!modifier(code) && key != KeyEvent.KEYCODE_CAPS_LOCK) accents.remove(device);
         if (code == 0) return false;
 
         // Alt is already held remotely. Replace only Caps, and cycle once per press even if
         // Android repeats Caps (including after Alt goes up before Caps).
-        presses.put(id, new Press(code, hardware, !capsAsTab && !modifier(code)));
+        presses.put(id, new Press(code, hardware || independent, !capsAsTab && !modifier(code)));
         if (held.add(code)) sender.key(code, true);
         return true;
     }

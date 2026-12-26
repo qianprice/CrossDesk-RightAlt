@@ -9,7 +9,11 @@ mocks = {
 "android/view/KeyEvent.java": """
 package android.view;
 public class KeyEvent {
-    int key, repeat, device;
+    int key, repeat, device, scan, flags;
+    public KeyEvent scan(int s){scan=s;return this;}
+    public KeyEvent soft(){flags=2;return this;}
+    public int getFlags(){return flags;}
+    public int getScanCode(){return scan;}
     public KeyEvent(int key,int repeat,int device){this.key=key;this.repeat=repeat;this.device=device;}
     public int getKeyCode(){return key;}
     public int getDeviceId(){return device;}
@@ -58,7 +62,19 @@ public class AltTest {
         down(R);press(R,0,true,2);up(R);kb.up(2,R);check("two keyboards",165,-165);
         kb.setAltCapsAsAltTab(true);down(R);down(CAPS);up(CAPS);up(R);
         check("alt + caps lock option",165,9,-9,-165);
-        press(R,0,false,1);up(R);check("non-hardware unchanged",18,-18);
+        press(R,0,false,1);up(R);check("keyboard cover reported virtual",165,-165);
+        kb.down(new KeyEvent(R,0,1).soft(),false,false,false,false,code->true);
+        up(R);check("software keyboard unchanged",18,-18);
+        kb.down(new KeyEvent(L,0,1).scan(100),true,false,false,false,code->true);
+        up(L);check("right scan despite generic Alt",165,-165);
+        kb.down(new KeyEvent(0,0,1).scan(100),false,false,false,false,code->true);
+        up(0);check("unknown key with right scan",165,-165);
+        kb.down(new KeyEvent(L,0,1).scan(56),true,false,false,false,code->true);
+        up(L);check("left scan unchanged",18,-18);
+        down(138);up(138);check("F8 off by default",119,-119);
+        kb.setF8AsRightAlt(true);down(138);up(138);check("F8 option",165,-165);
+        down(R);down(138);up(R);up(138);check("shared ownership",165,-165);
+        kb.setF8AsRightAlt(false);
         down(R);kb.setWindowsHost(false);up(R);check("host change cleanup",165,-165);
         down(R);up(R);check("other platform unchanged",18,-18);
     }

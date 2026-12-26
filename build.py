@@ -43,7 +43,7 @@ def build(opts, temp):
     mf.write_text(manifest,encoding="utf-8")
     linked = temp/"resources.apk"
     run(aapt,"link","-o",linked,"-I",jar,"--manifest",mf,"--java",generated,
-        "--min-sdk-version","26","--target-sdk-version","36","--version-code","16",
+        "--min-sdk-version","26","--target-sdk-version","36","--version-code","17",
         "--version-name",VERSION,"--rename-manifest-package",APP_ID,*resfiles)
     (generated/"BuildConfig.java").write_text(
         'package '+JAVA_PKG+';\npublic final class BuildConfig { public static final String VERSION_NAME="'+VERSION+'"; }\n',

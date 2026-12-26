@@ -170,9 +170,16 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         return !keyboardProfile.isEmpty() && controls != null && !controls.gameModeActive();
     }
 
+    private boolean rightAltNoticeShown;
     private final RemotePhysicalKeyboard physicalKeyboard = new RemotePhysicalKeyboard((code, down) -> {
-        if (session != null) session.key(code, down, mappingEnabled() ? keyboardProfile : "",
-                controls != null && controls.swapMacCtrlCmd());
+        if (session == null) return;
+        boolean direct = code == RemotePhysicalKeyboard.DIRECT_RIGHT_ALT;
+        if (direct && down && !rightAltNoticeShown) {
+            rightAltNoticeShown = true;
+            toast("已识别右 Alt");
+        }
+        session.key(code, down, !direct && mappingEnabled() ? keyboardProfile : "",
+                !direct && controls != null && controls.swapMacCtrlCmd());
     }, this::sendText);
     private final InputManager.InputDeviceListener inputDevices = new InputManager.InputDeviceListener() {
         @Override public void onInputDeviceAdded(int id) {}
@@ -858,6 +865,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         sessionDefaults = defaultsForDevice(id);
         resetVideoSettings();
         previewCapture=previews.begin(serverKey(),id);previewCopying=false;previewAttempts=0;
+        rightAltNoticeShown = false;
         connectedRemote=id;pendingPassword=rememberPassword?secret:"";ready=false;muted=false;selectedDisplay=0;hostPlatform="";keyboardProfile="";mappedKeys.clear();mappedShortcuts.clear();remoteClipboard="";displays=new JSONArray();preferences.edit().putString("lastRemote",id).apply();
         if (!id.contains(":")) {
             ensureSignaling();
@@ -1474,6 +1482,13 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
     private void sendKeyChord(int code, int... modifiers) {
         if (!ready || session == null) return;
+        // The dedicated on-screen voice shortcut must keep VK_RMENU intact.
+        if ("windows".equals(hostPlatform) && code == 32 && modifiers.length == 1
+                && modifiers[0] == RemotePhysicalKeyboard.DIRECT_RIGHT_ALT) {
+            if (!physicalKeyboard.hasShortcutModifier() && !physicalKeyboard.isHeld(code))
+                session.chord(32, new int[]{RemotePhysicalKeyboard.DIRECT_RIGHT_ALT}, true);
+            return;
+        }
         // Capture ownership on the input thread before queuing the chord on RTC.
         int[] addedModifiers = Arrays.stream(RemoteShortcuts.normalize(modifiers))
                 .filter(modifier -> !physicalKeyboard.isHeld(modifier)).toArray();
@@ -2006,7 +2021,10 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         InputDevice device = event.getDevice();
         boolean hardware = device != null && !device.isVirtual() && (event.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) == 0
                 && event.isFromSource(InputDevice.SOURCE_KEYBOARD);
-        if (preIme && !hardware) return false;
+        physicalKeyboard.setWindowsHost("windows".equals(hostPlatform));
+        physicalKeyboard.setF8AsRightAlt(preferences.getBoolean("rightAlt.extraF8", false));
+        boolean rightAlt = physicalKeyboard.directRightAlt(event, hardware);
+        if (preIme && !hardware && !rightAlt) return false;
         if (hardware && (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)
                 && event.hasModifiers(KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON)
                 && event.getRepeatCount() == 0 && controls != null && controls.toggleGameMouse()) {
@@ -2027,7 +2045,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         boolean shortcut = event.isCtrlPressed() || event.isAltPressed() || event.isMetaPressed() ||
                 (hardware && physicalKeyboard.hasShortcutModifier());
         int vk = KeyMap.windowsCode(keyCode);
-        boolean custom = hardware && mappingEnabled();
+        boolean custom = !rightAlt && hardware && mappingEnabled();
         boolean mapped = custom && (mappedKeys.contains(vk) || mappedShortcuts.stream().anyMatch(physicalKeyboard::isHeld) ||
                 mappedKeys.contains(vk | (KeyboardMappingDialog.modifiers(event) << 16)));
         boolean layoutText = hardware && !mapped && useLayoutText();
@@ -2035,8 +2053,6 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         final boolean forwardShortcut = shortcut;
         boolean preferImeKeys = session.prefersImeKeys();
         boolean swap = hardware && !custom && controls != null && controls.swapMacCtrlCmd();
-        // RightAlt build, 2026-12-26. Keep other host platforms unchanged.
-        physicalKeyboard.setWindowsHost("windows".equals(hostPlatform));
         return physicalKeyboard.down(event, hardware, layoutText, preferImeKeys, swap, mapped, code -> {
             if (!(focus instanceof EditText)) return true;
             if (!remoteEditor) return false;

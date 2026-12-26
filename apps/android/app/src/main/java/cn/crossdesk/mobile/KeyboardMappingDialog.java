@@ -22,7 +22,7 @@ final class KeyboardMappingDialog {
     private final LinearLayout content;
     private final AlertDialog dialog;
     private final boolean device, swap;
-    private boolean reset;
+    private boolean reset, extraF8;
     private JSONObject draft;
 
     KeyboardMappingDialog(Activity context, SharedPreferences prefs, String platformKey,
@@ -30,6 +30,7 @@ final class KeyboardMappingDialog {
         this.context = context;
         this.prefs = prefs;
         this.platformKey = platformKey;
+        extraF8 = prefs.getBoolean("rightAlt.extraF8", false);
         this.deviceKey = deviceKey;
         this.mac = mac;
         this.swap = swap;
@@ -66,6 +67,8 @@ final class KeyboardMappingDialog {
             SharedPreferences.Editor editor = prefs.edit();
             if (reset) editor.remove(deviceKey);
             else editor.putString(device ? deviceKey : platformKey, draft.optString("profile"));
+            if (platformKey.equals("keyboardMapping/windows"))
+                editor.putBoolean("rightAlt.extraF8", extraF8);
             editor.apply();
             saved.run();
             dialog.dismiss();
@@ -76,6 +79,7 @@ final class KeyboardMappingDialog {
     private void load(boolean restore) {
         String platform = prefs.getString(platformKey, "");
         String profile = restore ? (device ? platform : "@plain") : prefs.getString(deviceKey, platform);
+        if (restore) extraF8 = false;
         reset = restore && device;
         draft = model(profile, mac, swap, "", -1, -1);
         render();
@@ -137,6 +141,17 @@ final class KeyboardMappingDialog {
             for (int i = 0; i < 3; i++) options[i] = targets.optString(i);
             if (current == 3) options[3] = tr("自定义");
             picker(draft.optJSONArray("sources").optString(row), "key", row, current, options);
+        }
+        if (platformKey.equals("keyboardMapping/windows")) {
+            TextView info = text("右 Alt → 右 Alt（独立发送）");
+            info.setPadding(0, 24, 0, 8);
+            content.addView(info);
+            content.addView(text("上面的 Alt 只调整左 Alt。以下备用键仅用于 Windows。"));
+            CheckBox box = new CheckBox(context);
+            box.setText("同时将外接键盘 F8 映射为右 Alt");
+            box.setChecked(extraF8);
+            box.setOnCheckedChangeListener((button, checked) -> extraF8 = checked);
+            content.addView(box);
         }
         content.addView(text(device && !reset ? tr("仅此设备") : tr("部分快捷键可能只在本机生效，远端不会响应。")));
     }

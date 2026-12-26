@@ -222,7 +222,17 @@ final class RemoteKeyboard extends LinearLayout {
         switchButton.setText(computer?L10n.tr("系统键盘"):L10n.tr("电脑键盘"));switchButton.setTextColor(foreground());
         lettersButton.setVisibility(computer&&!shortcuts?VISIBLE:GONE);functionsButton.setVisibility(computer&&!shortcuts?VISIBLE:GONE);
         quickScroll.setVisibility(computer?GONE:VISIBLE);panelTitle.setVisibility(computer&&shortcuts?VISIBLE:GONE);panelTitle.setTextColor(foreground());
-        quickKeys.removeAllViews();for(RemoteShortcuts.Item item:shortcutPanel.store.pinned(hostPlatform)){TextView key=button(item.title(),()->sendShortcut(item));key.setContentDescription(item.title()+", "+item.chord());quickKeys.addView(key,new LayoutParams(-2,ui.dp(44)));}
+        quickKeys.removeAllViews();
+        if ("windows".equals(hostPlatform)) {
+            TextView voice = button("右Alt+空格", () -> {
+                if (!opened || switching || !prepareShortcut()) return;
+                clearKeyModifiers();
+                actions.chord(32, new int[]{RemotePhysicalKeyboard.DIRECT_RIGHT_ALT});
+            });
+            voice.setContentDescription("发送右 Alt 加空格");
+            quickKeys.addView(voice, new LayoutParams(-2,ui.dp(44)));
+        }
+        for(RemoteShortcuts.Item item:shortcutPanel.store.pinned(hostPlatform)){TextView key=button(item.title(),()->sendShortcut(item));key.setContentDescription(item.title()+", "+item.chord());quickKeys.addView(key,new LayoutParams(-2,ui.dp(44)));}
         for(TextView view:new TextView[]{lettersButton,functionsButton}){
             boolean selected=(view==functionsButton)==functions;view.setSelected(selected);
             view.setTextColor(selected?(dark()?0xFFA8C7FA:0xFF185ABC):foreground());

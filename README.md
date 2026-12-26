@@ -4,7 +4,15 @@
 
 **非官方社区测试版**，基于 [CrossDesk 1.7.13-4](https://github.com/kunkundi/crossdesk/releases/tag/v1.7.13-4-20261221)，修改于 2026-12-26。支持 Android 8.0 及以上 ARM64 手机和平板。沿用上游 GPLv3 许可和第三方声明。没有新增权限、常驻按键监听或额外的音频采集。
 
-[下载测试版 APK](https://github.com/qianprice/CrossDesk-RightAlt/releases/download/v1.7.13-4-rightalt.1/CrossDesk-RightAlt-1.7.13-4-arm64.apk) · [发行记录与校验值](https://github.com/qianprice/CrossDesk-RightAlt/releases/tag/v1.7.13-4-rightalt.1) · [改动对照](right-alt.patch)
+[下载测试版 APK](https://github.com/qianprice/CrossDesk-RightAlt/releases/download/v1.7.13-4-rightalt.2/CrossDesk-RightAlt-2-arm64.apk) · [发行记录与校验值](https://github.com/qianprice/CrossDesk-RightAlt/releases/tag/v1.7.13-4-rightalt.2) · [改动对照](right-alt.patch)
+
+## 试用版 2
+
+可直接升级旧的「CrossDesk 右Alt」，无需卸载。电脑端保持原版本。安卓外接键盘的右 Alt 默认独立发送，不依赖 Win 键或其它组合键。每次连接后首次识别到右 Alt，平板会短暂提示「已识别右 Alt」。这表示客户端收到按键，不能证明 Windows 应用接受了按键。
+
+- 在 Windows 会话中，打开「悬浮菜单 → 按键映射」，可查看独立右 Alt 说明。可选勾选「同时将外接键盘 F8 映射为右 Alt」并保存。默认关闭，开启后该键在 Windows 会话中不再发送 F8。取消勾选即可恢复。
+- 屏幕键盘常用栏新增「右Alt+空格」快捷按钮，向 Windows 发送免按组合键。不会自动开启共享麦克风。
+- 增加部分键盘保护套的兼容处理，识别安卓上报的右 Alt 及对应的右侧扫描码。若系统拦截按键、键盘只上报左 Alt，或电脑应用忽略远程模拟输入，仍可能无法触发。本版本不安装驱动、不改系统或其他程序的快捷键。
 
 ## 第一次使用
 
@@ -15,9 +23,9 @@
 
 ## 改动与验证
 
-Android 的 `RemotePhysicalKeyboard` 保留上游输入法转发与组合键判断。仅在主机为 Windows 且事件来自外接实体键盘时，把 `KEYCODE_ALT_RIGHT` 作为 `VK_RMENU (0xA5)` 发送。按下时保存实际键值，正常松开、失焦、断开键盘时按同一键值释放。修改位于 [RemotePhysicalKeyboard.java](apps/android/app/src/main/java/cn/crossdesk/mobile/RemotePhysicalKeyboard.java) 和 [MainActivity.java](apps/android/app/src/main/java/cn/crossdesk/mobile/MainActivity.java)。清单仅修改显示名，打包时单独指定应用 ID。
+Android 的 `RemotePhysicalKeyboard` 保留上游输入法转发与组合键判断。仅在主机为 Windows 且事件来自外接实体键盘时，把 `KEYCODE_ALT_RIGHT` 作为 `VK_RMENU (0xA5)` 发送。按下时保存实际键值，正常松开、失焦、断开键盘时按同一键值释放。主要修改位于 [RemotePhysicalKeyboard.java](apps/android/app/src/main/java/cn/crossdesk/mobile/RemotePhysicalKeyboard.java) 和 [MainActivity.java](apps/android/app/src/main/java/cn/crossdesk/mobile/MainActivity.java)。此外还更新了 KeyboardMappingDialog 和 RemoteKeyboard。清单仅修改显示名，打包时单独指定应用 ID。
 
-11 项 JVM 模拟测试通过，涵盖长按去重、左右分离、右 Alt + 空格和焦点切换。通过 APK v2/v3 签名、16 KB 原生库对齐、原版权限比对及原生库逐字节校验。未完成安卓平板到 Windows 输入法的真机端到端验证。
+18 项 JVM 模拟测试通过，涵盖长按去重、左右分离、右 Alt + 空格和焦点切换。通过 APK v2/v3 签名、16 KB 原生库对齐、原版权限比对及原生库逐字节校验。未完成安卓平板到 Windows 输入法的真机端到端验证。
 
 ## Build
 
@@ -36,5 +44,5 @@ python build.py --base upstream.apk --tools "$ANDROID_HOME/build-tools/36.0.0" -
 - [MiniRTC c2119825](https://github.com/kunkundi/minirtc/tree/c21198257bff6e130f572de8a326f3860ba0b75c)
 - [GPLv3](LICENSE) · [上游隐私说明](PRIVACY.md) · 原作者 DI JUNKUN 及上游贡献者。修改版使用独立签名，与原作者无隶属关系。
 
-安装包 SHA-256 为 `cccc53bc9d027db3786c97fcf993d42759a4b7a233d165db964e7365342e78d9`。签名证书 SHA-256 为 `7b056faaf72333e958326c32335abf3e672d5704d8d6cabea469423a1cf22026`。
+安装包 SHA-256 为 `aeb967e109e78178b0c3b5ee65d462fb51dfafb6f4e8c24d46f0cbe20dc72cc9`。签名证书 SHA-256 为 `7b056faaf72333e958326c32335abf3e672d5704d8d6cabea469423a1cf22026`。
 
